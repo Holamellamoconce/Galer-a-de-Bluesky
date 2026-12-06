@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Galería Bluesky</title>
+<style>
+:root{--bg:#f3f1f5;--card:#e4e0ea;--ink:#1d1a24;--soft:#6a6475;--acc:#5b3fd1;--accink:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#15131a;--card:#25222e;--ink:#eeebf4;--soft:#9b94a8;--acc:#9a85ff;--accink:#15131a;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{padding:14px 12px 8px;display:grid;gap:10px;max-width:1100px;margin:auto}
+form{display:flex;gap:8px}
+input{flex:1;min-width:0;padding:11px 12px;border-radius:10px;border:1px solid var(--card);background:var(--card);color:var(--ink);font:inherit}
+button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var(--card);color:var(--ink);cursor:pointer}
+button.on,button.go{background:var(--acc);color:var(--accink)}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.row .sp{flex:1}
+.favs button{padding:6px 11px;font-size:14px}
+#status{padding:0 12px;max-width:1100px;margin:auto;color:var(--soft);font-size:14px}
+#grid{display:grid;gap:4px;padding:8px 4px;max-width:1100px;margin:auto;grid-template-columns:repeat(var(--cols,3),1fr)}
+.tile{position:relative;aspect-ratio:1;background:var(--card);border:0;padding:0;border-radius:6px;overflow:hidden}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.badge{position:absolute;right:6px;top:6px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;padding:2px 7px;border-radius:99px}
+#more{display:block;margin:12px auto 28px}
+#lb{position:fixed;inset:0;background:rgba(10,8,14,.94);display:none;flex-direction:column;z-index:5;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+#lb.open{display:flex}
+#lbm{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px}
+#lbm img,#lbm video{max-width:100%;max-height:100%;object-fit:contain}
+#lbt{color:#ddd;font-size:14px;padding:10px 14px;max-height:30vh;overflow:auto}
+#lbt a{color:#bfb0ff}
+#lbx{position:absolute;right:10px;top:calc(env(safe-area-inset-top) + 8px);background:rgba(255,255,255,.18);color:#fff}
+</style>
+</head>
+<body>
+<header>
+  <form id="f"><input id="h" placeholder="artista.bsky.social" autocapitalize="none" autocorrect="off" aria-label="Handle de Bluesky"><button class="go">Ver</button></form>
+  <div class="row">
+    <button id="tm" class="on">Imágenes</button><button id="tv">Vídeos</button>
+    <span class="sp"></span>
+    <button id="tc" aria-label="Número de columnas">3 col</button>
+    <button id="tf">☆ Guardar</button>
+  </div>
+  <div class="row favs" id="favs"></div>
+</header>
+<div id="status">Escribe el handle de un artista.</div>
+<div id="grid"></div>
+<button id="more" hidden>Cargar más</button>
+<div id="lb"><button id="lbx">Cerrar</button><div id="lbm"></div><div id="lbt"></div></div>
+<script>
+const API='https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed';
+const $=id=>document.getElementById(id);
+let handle='',mode='posts_with_media',cursor=null,cols=3,items=[];
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let favs=store.get('favs',[]);cols=store.get('cols',3);
+function renderFavs(){const box=$('favs');box.textContent='';favs.forEach(h=>{const b=document.createElement('button');b.textContent=h.replace('.bsky.social','');b.onclick=()=>{$('h').value=h;load(h)};box.appendChild(b)});
+  $('tf').textContent=favs.includes(handle)?'★ Guardado':'☆ Guardar'}
+function setCols(){document.documentElement.style.setProperty('--cols',cols);$('tc').textContent=cols+' col'}
+function media(post){let e=post.embed;if(!e)return[];if(e.media)e=e.media;
+  if(e.images)return e.images.map(i=>({type:'img',thumb:i.thumb,full:i.fullsize,alt:i.alt||'',post}));
+  if(e.playlist)return[{type:'vid',thumb:e.thumbnail,src:e.playlist,alt:e.alt||'',post}];return[]}
+function postUrl(p){return'https://bsky.app/profile/'+p.author.handle+'/post/'+p.uri.split('/').pop()}
+async function load(h,more){
+  h=h.trim().replace(/^@/,'');if(!h)return;
+  if(!more){handle=h;cursor=null;items=[];$('grid').textContent='';renderFavs()}
+  $('status').textContent='Cargando…';$('more').hidden=true;
+  try{
+    const u=API+'?actor='+encodeURIComponent(handle)+'&filter='+mode+'&limit=30'+(cursor?'&cursor='+encodeURIComponent(cursor):'');
+    const r=await fetch(u);if(!r.ok)throw new Error(r.status);
+    const d=await r.json();cursor=d.cursor||null;
+    const fresh=d.feed.filter(x=>!x.reason).flatMap(x=>media(x.post));
+    fresh.forEach(m=>{items.push(m);addTile(m,items.length-1)});
+    $('status').textContent=items.length?'@'+handle+' · '+items.length+' elementos':'No hay publicaciones de este tipo.';
+    $('more').hidden=!cursor;
+  }catch(e){$('status').textContent='No se pudo cargar. Revisa el handle y tu conexión.'}
+}
+function addTile(m,i){const b=document.createElement('button');b.className='tile';b.setAttribute('aria-label',m.alt||'Abrir');
+  const im=document.createElement('img');im.src=m.thumb;im.loading='lazy';im.alt=m.alt;b.appendChild(im);
+  if(m.type==='vid'){const s=document.createElement('span');s.className='badge';s.textContent='▶ vídeo';b.appendChild(s)}
+  b.onclick=()=>openLb(i);$('grid').appendChild(b)}
+function openLb(i){const m=items[i],box=$('lbm');box.textContent='';
+  let el;if(m.type==='vid'){el=document.createElement('video');el.controls=true;el.autoplay=true;el.playsInline=true;el.poster=m.thumb;
+    if(el.canPlayType('application/vnd.apple.mpegurl'))el.src=m.src;
+    else{const l=document.createElement('a');l.href=postUrl(m.post);l.target='_blank';l.rel='noopener';l.style.color='#bfb0ff';l.textContent='Ver vídeo en Bluesky';el=l}}
+  else{el=document.createElement('img');el.src=m.full;el.alt=m.alt}
+  box.appendChild(el);
+  const t=$('lbt');t.textContent='';const p=document.createElement('p');p.textContent=m.alt||m.post.record.text||'';t.appendChild(p);
+  const a=document.createElement('a');a.href=postUrl(m.post);a.target='_blank';a.rel='noopener';a.textContent='Abrir publicación';t.appendChild(a);
+  $('lb').classList.add('open')}
+function closeLb(){$('lb').classList.remove('open');$('lbm').textContent=''}
+$('lbx').onclick=closeLb;
+$('f').onsubmit=e=>{e.preventDefault();load($('h').value)};
+$('more').onclick=()=>load(handle,true);
+$('tm').onclick=()=>{mode='posts_with_media';$('tm').className='on';$('tv').className='';handle&&load(handle)};
+$('tv').onclick=()=>{mode='posts_with_video';$('tv').className='on';$('tm').className='';handle&&load(handle)};
+$('tc').onclick=()=>{cols=cols>=4?2:cols+1;store.set('cols',cols);setCols()};
+$('tf').onclick=()=>{if(!handle)return;favs=favs.includes(handle)?favs.filter(x=>x!==handle):[...favs,handle];store.set('favs',favs);renderFavs()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLb()});
+setCols();renderFavs();
+</script>
+</body>
+</html>
