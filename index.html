@@ -501,16 +501,16 @@ async function faItems(h,cur){if(mode==='posts_with_video')return{items:[],cur:n
   return{items,cur:d.length>=pp?pg+1:null}}
 function txt(label,key,ph){const r=el('div','set'),i=el('input');r.append(el('span','',label));i.value=S[key]||'';i.placeholder=ph;i.autocapitalize='none';
   i.oninput=i.onchange=()=>{S[key]=i.value.trim().replace(/\/+$/,'');save(key)};r.append(i);$('cp').append(r)}
-  /* ========== Pawchive ========== */
+/* ========== Pawchive ========== */
 function pwParse(h){
-  const raw=un(h).replace(/\//g,':');
-  const parts=raw.split(':');
+  const raw=un(h).trim().replace(/^@/,'').replace(/\//g,':');
+  const parts=raw.split(':').filter(Boolean);
   if(parts.length<2)throw new Error('Formato incorrecto. Usa pw:servicio:id');
   return{service:parts[0].toLowerCase(),id:parts.slice(1).join(':')};
 }
 async function pwProf(h){
   const{service,id}=pwParse(h);
-  const r=await nf(`https://pawchive.pw/api/v1/\( {service}/user/ \){encodeURIComponent(id)}/profile`);
+  const r=await nf(`https://pawchive.pw/api/v1/${service}/user/${encodeURIComponent(id)}/profile`);
   if(!r.ok)throw new Error('HTTP '+r.status);
   const p=await r.json();
   return{
@@ -527,7 +527,7 @@ async function pwProf(h){
 async function pwItems(h,cur){
   const{service,id}=pwParse(h);
   const offset=+cur||0;
-  const r=await nf(`https://pawchive.pw/api/v1/\( {service}/user/ \){encodeURIComponent(id)}?o=${offset}`);
+  const r=await nf(`https://pawchive.pw/api/v1/${service}/user/${encodeURIComponent(id)}?o=${offset}`);
   if(!r.ok)throw new Error('HTTP '+r.status);
   const list=await r.json();
   if(!Array.isArray(list))throw new Error('Respuesta inesperada');
@@ -544,7 +544,7 @@ async function pwItems(h,cur){
       const full=server+'/data'+path;
       const thumb='https://img.pawchive.pw/thumbnail/data'+path;
       const name=(f.name||path).toLowerCase();
-      const isVideo=/\.(mp4|webm|mov|m3u8|mkv)\( /i.test(name)||(f.name&&/\.(mp4|webm|mov) \)/i.test(f.name));
+      const isVideo=/\.(mp4|webm|mov|m3u8|mkv)$/i.test(name)||Boolean(f.name&&/\.(mp4|webm|mov)$/i.test(f.name));
 
       items.push({
         idx,n:files.length,
@@ -559,8 +559,8 @@ async function pwItems(h,cur){
         t:iso(post.published||post.added),
         post:{
           author:{handle:'pw:'+service+':'+id,did:null},
-          uri:`https://pawchive.pw/\( {service}/user/ \){id}/post/${post.id}`,
-          url:`https://pawchive.pw/\( {service}/user/ \){id}/post/${post.id}`,
+          uri:`https://pawchive.pw/${service}/user/${id}/post/${post.id}`,
+          url:`https://pawchive.pw/${service}/user/${id}/post/${post.id}`,
           record:{text:post.title||''}
         }
       });
@@ -568,7 +568,7 @@ async function pwItems(h,cur){
   }
   const next=list.length>=50?offset+list.length:null;
   return{items,cur:next};
-  }
+}
 /* Modo enlace de FurAffinity */
 function faCard(h,f){const u=un(h),pr=P[h.toLowerCase()]||{},a=safe(pr.a),d=el('div','facard'),hd=el('div','fah'),tt=el('div');
   let av;if(a){av=el('img','fav0');av.src=a;av.alt='';av.referrerPolicy='no-referrer'}else av=el('div','fav0',u.slice(0,1).toUpperCase());
