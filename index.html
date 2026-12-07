@@ -124,7 +124,7 @@ input[type=range]{padding:0;accent-color:var(--acc)}input[type=color]{flex:0 0 4
 </head>
 <body>
 <header>
-  <form id="f"><input id="h" placeholder="Bluesky, usuario@instancia, da:… o fa:…" autocapitalize="none" autocorrect="off" aria-label="Handle de Bluesky"><button class="go" id="go"></button></form>
+  <form id="f"><input id="h" placeholder="Bluesky, usuario@instancia, da:…, fa:… o pw:servicio:id" autocapitalize="none" autocorrect="off" aria-label="Handle de Bluesky"><button class="go" id="go"></button></form>
   <div class="row" id="views"></div>
   <input id="q" type="search" placeholder="Buscar artistas o en la colección" aria-label="Buscar" hidden>
   <div class="row">
@@ -216,7 +216,7 @@ const postUrl=p=>p.url||'https://bsky.app/profile/'+p.author.handle+'/post/'+p.u
 const isM=h=>h.replace(/^@/,'').includes('@'),mp=h=>{const[u,i]=h.replace(/^@/,'').split('@');return{u,i}};
 const strip=x=>new DOMParser().parseFromString((x||'').replace(/<\/p><p>/g,'\n').replace(/<br\s*\/?>/g,'\n'),'text/html').body.textContent;
 async function getProf(h){
-  const pl=plat(h);if(pl==='da')return daProf(h);if(pl==='fa')return faProf(h);
+  const pl=plat(h);if(pl==='da')return daProf(h);if(pl==='fa')return faProf(h);if(pl==='pw')return pwProf(h);
   if(!isM(h)){const p=await(await fetch(PROF+encodeURIComponent(h))).json();return{n:p.displayName||p.handle,h:p.handle,a:p.avatar,b:p.banner,d:p.description,f:p.followersCount,c:p.postsCount}}
   const{u,i}=mp(h),a=await(await fetch('https://'+i+'/api/v1/accounts/lookup?acct='+encodeURIComponent(u))).json();
   return{n:a.display_name||a.acct,h:u+'@'+i,a:a.avatar,b:a.header,d:strip(a.note),f:a.followers_count,c:a.statuses_count,id:a.id}}
@@ -225,7 +225,7 @@ function mmedia(s,h){return s.media_attachments.filter(a=>['image','video','gifv
   return{idx:k,n:arr.length,type:v?'vid':'img',direct:v,thumb:a.preview_url,full:a.url,src:a.url,alt:a.description||'',ar:o&&o.width?{width:o.width,height:o.height}:null,sens:s.sensitive,t:s.created_at,
     post:{author:{handle:h,did:null},uri:s.url,url:s.url,record:{text:strip(s.content)}}}}).filter(m=>mode==='posts_with_video'?m.type==='vid':m.type==='img')}
 async function fetchItems(h,cur,lim){
-  const pl=plat(h);if(pl==='da')return daItems(h,cur);if(pl==='fa')return faItems(h,cur);
+  const pl=plat(h);if(pl==='da')return daItems(h,cur);if(pl==='fa')return faItems(h,cur);if(pl==='pw')return pwItems(h,cur);
   if(!isM(h)){const r=await fetch(API+'?actor='+encodeURIComponent(h)+'&filter='+mode+'&limit='+lim+(cur?'&cursor='+encodeURIComponent(cur):''));if(!r.ok)throw 0;
     const d=await r.json();return{items:d.feed.filter(x=>!x.reason).flatMap(x=>media(x.post)),cur:d.cursor||null}}
   const{i}=mp(h),k=h.toLowerCase();let id=P[k]&&P[k].id;if(!id)id=(await loadM(h)).id;
@@ -251,7 +251,7 @@ function mkFeed(h,box,small){
   getProf(h).then(p=>{P[h.toLowerCase()]=p;store.set('pc',P);
     const ban=el('div','ban');if(safe(p.b))ban.style.backgroundImage='url("'+safe(p.b)+'")';
     const av=el('img','av');av.src=safe(p.a);av.alt='';
-    const pl=plat(h),pu=pl==='m'?'https://'+mp(h).i+'/@'+mp(h).u:pl==='da'?'https://www.deviantart.com/'+un(h):pl==='fa'?'https://www.furaffinity.net/user/'+un(h)+'/':'https://bsky.app/profile/'+p.h,
+    const pl=plat(h),pu=pl==='m'?'https://'+mp(h).i+'/@'+mp(h).u:pl==='da'?'https://www.deviantart.com/'+un(h):pl==='fa'?'https://www.furaffinity.net/user/'+un(h)+'/':pl==='pw'?(function(){try{const{service,id}=pwParse(h);return'https://pawchive.pw/'+service+'/user/'+id}catch(e){return'#'}})():'https://bsky.app/profile/'+p.h,
       pf=(u,a)=>({type:'img',thumb:u,full:u,alt:a,t:null,post:{author:{handle:p.h,did:null},uri:'profile:'+p.h,url:pu,record:{text:''}}}),pics=[];
     if(safe(p.a))pics.push(pf(safe(p.a),'Foto de perfil de '+p.n));
     if(safe(p.b))pics.push(pf(safe(p.b),'Banner de '+p.n));
@@ -356,7 +356,7 @@ let seen=store.get('seen',{}),N={},col=store.get('col',[]),ctag='';
 const ck=m=>m.post.uri+'|'+(m.full||m.src),inCol=m=>col.some(c=>c.k===ck(m));
 async function mixView(m){
   const hs=vf().filter(h=>!mute.includes(h)&&(!mnet||plat(h)===mnet)),nb=el('div','row');nb.style.padding='0 12px 8px';
-  [['','Todo'],['bs','Bluesky'],['m','Mastodon'],['da','DeviantArt'],['fa','FurAffinity']].forEach(([v,t])=>{const b=el('button',mnet===v?'on':'',t);b.onclick=()=>{mnet=v;render()};nb.append(b)});
+  [['','Todo'],['bs','Bluesky'],['m','Mastodon'],['da','DeviantArt'],['fa','FurAffinity'],['pw','Pawchive']].forEach(([v,t])=>{const b=el('button',mnet===v?'on':'',t);b.onclick=()=>{mnet=v;render()};nb.append(b)});
   const st=el('p','st ld',ld()),g=el('div','grid'),more=el('button','more','Cargar más'),f={items:[]},cur={};more.hidden=true;const en=endBox();m.append(nb,st,g,more,en);io.observe(more);
   const run=async()=>{more.hidden=true;st.hidden=false;st.className='st ld';st.textContent=ld();
     const keys=new Set(f.items.map(ck)),res=await Promise.all(hs.filter(h=>cur[h]!==null).map(h=>fetchItems(h,cur[h],12).then(r=>{const fr=r.items.filter(x=>!keys.has(ck(x)));cur[h]=(r.cur===cur[h]||(r.items.length&&!fr.length))?null:r.cur;return fr}).catch(()=>{cur[h]=null;return[]})));
@@ -427,7 +427,7 @@ const ld=()=>LOAD[Math.floor(Math.random()*LOAD.length)];
 const BF='<svg viewBox="0 0 40 40" width="68" height="68" aria-hidden="true"><g fill="#2f9bff"><ellipse cx="13" cy="15" rx="9" ry="12" transform="rotate(-25 13 15)"/><ellipse cx="27" cy="15" rx="9" ry="12" transform="rotate(25 27 15)"/><ellipse cx="15" cy="28" rx="6" ry="8" transform="rotate(-15 15 28)"/><ellipse cx="25" cy="28" rx="6" ry="8" transform="rotate(15 25 28)"/></g><rect x="19" y="9" width="2" height="26" rx="1" fill="#fff"/></svg>';
 function empty(t){const d=el('div','empty'),b=el('div','bfly');b.innerHTML=BF;d.append(b,el('p','st',t));return d}
 function welcome(){const h=new Date().getHours(),d=el('div','empty'),b=el('div','bfly');b.innerHTML=BF;
-  d.append(b,el('h2','hi',(h<6?'Buenas madrugadas':h<13?'Buenos días':h<20?'Buenas tardes':'Buenas noches')+' ♡'),el('p','st','¿A quién visitamos hoy? Escribe un handle de Bluesky, usuario@instancia (Mastodon), da:usuario (DeviantArt) o fa:usuario (FurAffinity). También puedes pegar el enlace de su perfil.'));
+  d.append(b,el('h2','hi',(h<6?'Buenas madrugadas':h<13?'Buenos días':h<20?'Buenas tardes':'Buenas noches')+' ♡'),el('p','st','¿A quién visitamos hoy? Escribe un handle de Bluesky, usuario@instancia (Mastodon), da:usuario (DeviantArt), fa:usuario (FurAffinity) o pw:servicio:id (Pawchive). También puedes pegar el enlace de su perfil.'));
   const pool=[...fav,...col];
   if(pool.length){const it=pool[Math.floor(Date.now()/864e5)%pool.length],c=el('div','otd'),g=el('div','grid');
     g.style.cssText='max-width:220px;margin:0 auto;grid-template-columns:1fr';tile(it,{items:[it]},g,true,true);
@@ -464,8 +464,8 @@ function bioEl(t){const w=el('div','bw'),b=el('div','bio',t),x=el('button','lnk'
 function endBox(){const d=el('div','endbox'),b=el('button','');d.hidden=true;d.append(el('p','st','Ya viste todo por aquí. ¡Vuelve pronto!'));
   b.append(ic('up'),el('span','','Volver arriba'));b.onclick=()=>scrollTo({top:0,behavior:'smooth'});d.append(b);return d}
 /* DeviantArt y FurAffinity */
-const plat=h=>/^da:/i.test(h)?'da':/^fa:/i.test(h)?'fa':isM(h)?'m':'bs';
-const un=h=>h.replace(/^(da|fa):/i,'');
+  const plat=h=>/^da:/i.test(h)?'da':/^fa:/i.test(h)?'fa':/^pw:/i.test(h)?'pw':isM(h)?'m':'bs';
+const un=h=>h.replace(/^(da|fa|pw):/i,'');
 const iso=x=>{const d=new Date(x);return isNaN(d)?null:d.toISOString()};
 function norm(x){x=x.trim().replace(/^@/,'');let m;
   if((m=x.match(/^(?:https?:\/\/)?(?:www\.)?deviantart\.com\/([\w-]+)/i)))return'da:'+m[1];
@@ -473,6 +473,7 @@ function norm(x){x=x.trim().replace(/^@/,'');let m;
   if((m=x.match(/furaffinity\.net\/(?:user|gallery|scraps|favorites)\/([^\/?#]+)/i)))return'fa:'+decodeURIComponent(m[1]);
   if((m=x.match(/bsky\.app\/profile\/([^\/?#]+)/i)))return m[1];
   if((m=x.match(/^https?:\/\/([^\/]+)\/@([\w.-]+)/i)))return m[2]+'@'+m[1];
+  if((m=x.match(/(?:https?:\/\/)?(?:www\.)?pawchive\.(?:pw|st)\/([^\/]+)\/user\/([^\/?#]+)/i)))return'pw:'+m[1].toLowerCase()+':'+m[2];
   return x}
 async function nf(url){try{return await fetch(url)}catch(e){if(!S.proxy)throw e;return fetch(S.proxy+(S.proxy.includes('?')?'&':'?')+'url='+encodeURIComponent(url))}}
 async function daRss(u,off){const r=await nf('https://backend.deviantart.com/rss.xml?type=deviation&q='+encodeURIComponent('gallery:'+u)+(off?'&offset='+off:''));
@@ -500,6 +501,74 @@ async function faItems(h,cur){if(mode==='posts_with_video')return{items:[],cur:n
   return{items,cur:d.length>=pp?pg+1:null}}
 function txt(label,key,ph){const r=el('div','set'),i=el('input');r.append(el('span','',label));i.value=S[key]||'';i.placeholder=ph;i.autocapitalize='none';
   i.oninput=i.onchange=()=>{S[key]=i.value.trim().replace(/\/+$/,'');save(key)};r.append(i);$('cp').append(r)}
+  /* ========== Pawchive ========== */
+function pwParse(h){
+  const raw=un(h).replace(/\//g,':');
+  const parts=raw.split(':');
+  if(parts.length<2)throw new Error('Formato incorrecto. Usa pw:servicio:id');
+  return{service:parts[0].toLowerCase(),id:parts.slice(1).join(':')};
+}
+async function pwProf(h){
+  const{service,id}=pwParse(h);
+  const r=await nf(`https://pawchive.pw/api/v1/\( {service}/user/ \){encodeURIComponent(id)}/profile`);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const p=await r.json();
+  return{
+    n:p.name||p.public_id||id,
+    h:'pw:'+service+':'+(p.id||id),
+    a:'',
+    b:'',
+    d:'',
+    f:p.favorited??null,
+    c:null,
+    net:'Pawchive · '+service
+  };
+}
+async function pwItems(h,cur){
+  const{service,id}=pwParse(h);
+  const offset=+cur||0;
+  const r=await nf(`https://pawchive.pw/api/v1/\( {service}/user/ \){encodeURIComponent(id)}?o=${offset}`);
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const list=await r.json();
+  if(!Array.isArray(list))throw new Error('Respuesta inesperada');
+
+  const items=[];
+  for(const post of list){
+    const files=[];
+    if(post.file&&post.file.path)files.push(post.file);
+    if(Array.isArray(post.attachments))post.attachments.forEach(a=>{if(a&&a.path)files.push(a)});
+
+    files.forEach((f,idx)=>{
+      const path=f.path.startsWith('/')?f.path:'/'+f.path;
+      const server=(f.server||'https://file.pawchive.pw').replace(/\/$/,'');
+      const full=server+'/data'+path;
+      const thumb='https://img.pawchive.pw/thumbnail/data'+path;
+      const name=(f.name||path).toLowerCase();
+      const isVideo=/\.(mp4|webm|mov|m3u8|mkv)\( /i.test(name)||(f.name&&/\.(mp4|webm|mov) \)/i.test(f.name));
+
+      items.push({
+        idx,n:files.length,
+        type:isVideo?'vid':'img',
+        thumb,
+        full:isVideo?undefined:full,
+        src:isVideo?full:undefined,
+        direct:true,
+        alt:post.title||'',
+        ar:null,
+        sens:true,
+        t:iso(post.published||post.added),
+        post:{
+          author:{handle:'pw:'+service+':'+id,did:null},
+          uri:`https://pawchive.pw/\( {service}/user/ \){id}/post/${post.id}`,
+          url:`https://pawchive.pw/\( {service}/user/ \){id}/post/${post.id}`,
+          record:{text:post.title||''}
+        }
+      });
+    });
+  }
+  const next=list.length>=50?offset+list.length:null;
+  return{items,cur:next};
+  }
 /* Modo enlace de FurAffinity */
 function faCard(h,f){const u=un(h),pr=P[h.toLowerCase()]||{},a=safe(pr.a),d=el('div','facard'),hd=el('div','fah'),tt=el('div');
   let av;if(a){av=el('img','fav0');av.src=a;av.alt='';av.referrerPolicy='no-referrer'}else av=el('div','fav0',u.slice(0,1).toUpperCase());
