@@ -1,5 +1,8 @@
-const V='gb-v5',SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+// Solo gestiona los archivos de ESTE visor; deja pasar todo lo demás (por ejemplo, la galería).
+const V='gb-v6',SHELL=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
+const MINE=SHELL.map(x=>new URL(x,self.registration.scope).pathname);
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>0)))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
-self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==location.origin)return;
+self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);
+  if(r.method!=='GET'||u.origin!==location.origin||!MINE.includes(u.pathname))return;
   e.respondWith(fetch(r).then(res=>{const cp=res.clone();caches.open(V).then(c=>c.put(r,cp));return res}).catch(()=>caches.match(r).then(x=>x||caches.match('index.html'))))});
